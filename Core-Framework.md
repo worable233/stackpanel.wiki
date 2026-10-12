@@ -24,7 +24,7 @@ StackPanel 采用 **微内核（Microkernel）架构**。内核提供六项基�
 - 每条消息携带 `protocol: 1` 与已认证的 `pluginId`，协议版本或插件 id 不匹配的消息被丢弃。
 - 双向 10 秒超时、单条消息 1 MiB 上限、每个 worker 64 个在途请求上限；超时拒绝调用方并发尽力发送 `cancel`。
 - `Date`、`Buffer`、`bigint`、`Error` 以 `{ "__spType": ... }` 标记编码，循环引用被拒绝；类实例、函数、流、socket 不跨边界。
-- worker 退出会把插件置为 `failed`，清理其路由/模型/任务并拒绝在途请求；下次激活启动新 worker。连续三次 worker 退出后运行时熔断，必须重新注册修复后的包才能恢复。
+- worker 退出会把插件置为 `failed`，清理其路由/模型/任务并拒绝在途请求；下次激活启动新 worker；退出累计达到 3 次后运行时熔断，必须重新注册修复后的包才能恢复。
 - 原始流式路由与无法表示为 JSON Schema 的自定义模型 schema 在 worker 启动时被拒绝。
 - `ctx.events.intercept()` 与 `ctx.events.waterfall()` 依赖同步 `next()` 与同步返回值语义，无法跨异步 IPC 保真，在 isolated 模式下调用会得到明确错误。
 

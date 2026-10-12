@@ -9,7 +9,7 @@ StackPanel 采用微内核 + 插件架构。内核只提供基础设施（认证
 生产环境下第三方插件默认 `execution: "isolated"`：插件入口在独立的 Node 子进程中运行，API 进程只保留清单、路由代理与 RPC 桥。插件通过 IPC RPC 暴露 `ctx.*`，协议包含协议版本、插件身份校验、消息大小上限（1 MiB）、并发上限（64）、双向超时（10 秒）与取消。
 
 - worker 崩溃会把插件置为 `failed`，清理其路由、模型与任务，并拒绝在途请求。
-- 连续三次崩溃后熔断，必须重新注册修复后的包才能恢复。
+- worker 退出累计达到 3 次后熔断，必须重新注册修复后的包才能恢复。
 - isolated 模式下无法安全表达要求同步 `next()` / 同步返回值的 `ctx.events.intercept()` 与 `ctx.events.waterfall()`，调用会得到明确错误；原始流式路由（`kind: 'raw'`）与无法转为 JSON Schema 的自定义模型会在 worker 启动时被拒绝。
 
 内置插件在所有环境都以 `trusted`（与内核同进程）加载；非生产开发环境也可使用 `trusted`。非内置插件在 `NODE_ENV=production` 下请求 `trusted` 会被拒绝。
