@@ -33,7 +33,7 @@ Layout 是可复用的页面布局包装器。页面通过 `layout` 字段引用
 
 ## Layout 组件实现
 
-Layout 是一个 React 组件，至少接收 `children` 作为页面内容。平台传入的是 `FrontendLayoutProps`：除 `children` 外还有 `navigation`（公开导航项）、`isAuthenticated`、`platform`（平台信息）、`categories`（分类树，可选）、`brand`（logo/favicon URL，可选）和 `assetsBaseUrl`。
+Layout 是一个 React 组件，至少接收 `children` 作为页面内容。平台传入的是 `FrontendLayoutProps`：除 `children` 外还有 `navigation`（公开导航项）、`isAuthenticated`、`platform`（平台信息）、`categories`（分类树，可选）、`brand`（logo/favicon URL，可选）和 `assetsBaseUrl`（解析主题资源 URL 的**同源 BFF 基址**，如 `/api/plugins/themes/<id>/assets`）。
 
 ```tsx
 // frontend/src/index.tsx
@@ -71,8 +71,8 @@ export function SidebarLayout({ children }: FrontendLayoutProps) {
 
 布局选择规则（`apps/web/src/lib/pages.ts`）：
 
-- 主题页面：用 `definition.layout` 指定的主题 layout。
-- 插件页面：若当前激活主题导出了名为 `theme` 的 layout，则优先用它，主题掌控公开外壳；否则回退到插件 `definition.layout` 指定的 layout，都没有则裸渲染。
+- 主题页面：用 `definition.layout` 指定的主题 layout；
+- 插件页面：若当前激活主题导出了名为 `theme` 的 layout，则优先用它（主题掌控公开外壳）；否则回退到插件 `definition.layout` 指定的 layout，都没有则裸渲染。
 
 因此插件声明自己的 layout 时，激活主题仍可通过导出 `theme` layout 覆盖整站外观。
 

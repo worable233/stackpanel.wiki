@@ -15,16 +15,26 @@ StackPanel/
 │   ├── spec/              # @stackpanel/spec 契约单一来源（API 版本 / OpenAPI）
 │   ├── ui/                # @stackpanel/ui 共享自定义组件
 │   ├── mcp/               # @stackpanel/mcp MCP Server（stdio / HTTP 传输）
-│   ├── net-guard/         # @stackpanel/net-guard 出站请求守卫
 │   ├── themes/
 │   │   └── default/       # @stackpanel/themes-default 默认主题
-│   └── plugins/           # 随内核分发的内置插件（每个是独立 workspace 包）
-│       ├── login/                 # 邮箱密码登录
-│       ├── store/                 # 商品/订单 + 订单结算处理器
-│       ├── store-wallet/          # 钱包（余额/充值/管理）
-│       ├── store-product-server/  # 服务器类商品类型
-│       └── store-product-card/    # 卡密类商品类型
-├── data/                  # 运行时数据：已安装的插件/主题包、上传文件（不入库）
+│   └── plugins/           # 内置插件（每个是独立 workspace 包）
+│       ├── login/             # 邮箱密码登录（内置）
+│       ├── hello/             # 示例插件：生命周期/路由/事件（内置）
+│       ├── catalog/           # 商品分类树与上架状态（内置）
+│       ├── store/             # 商品/订单 + 订单结算处理器（内置）
+│       ├── store-wallet/      # 钱包（余额/充值/管理，内置）
+│       ├── store-product-server/ # 服务器类商品类型（内置）
+│       ├── store-product-card/   # 卡密类商品类型（内置）
+│       ├── ticket/            # 工单系统（内置）
+│       ├── wowid/             # WowID OAuth 认证（内置）
+│       ├── zjmf-upstream/     # 智简魔方上游同步/履约（内置）
+│       ├── zjmf-compat/       # ZJMF 协议兼容层（内置）
+│       ├── llm-gateway/       # LLM API 中转售卖（内置）
+│       ├── epay/              # 易支付支付提供者（内置）
+│       ├── cms/               # 内容管理（第三方参考，非内置）
+│       ├── notice/            # 站点公告（第三方参考，非内置）
+│       ├── minimal/           # 最小插件示例（第三方参考，非内置）
+│       └── template/          # 插件脚手架模板（非内置）
 ├── scripts/               # 构建、数据库、签名脚本
 ├── docs/                  # 文档
 ├── ecosystem.config.cjs   # PM2 部署配置
@@ -32,7 +42,7 @@ StackPanel/
 └── package.json
 ```
 
-> 内置插件清单由各插件包 `package.json` 的 `stackpanel.builtin` 声明派生（`apps/api/src/lib/plugins.ts` 运行时扫描），上表仅示意。市场安装的第三方插件不进入 workspace，安装后落在 `data/plugins/<id>/`，目录内含 `manifest.json`、`dist/` 与可选 `frontend/`。
+> 内置插件清单由各插件包 `package.json` 的 `stackpanel.builtin` 声明派生（`apps/api/src/lib/plugins.ts` 运行时扫描），上表仅示意。
 
 ## apps/api
 
@@ -55,10 +65,10 @@ apps/api/
 │   ├── state/             # 内核共享状态（Redis-ready）
 │   ├── extensions/        # Extension 引擎（自定义模型 / 自定义资源）
 │   ├── jobs/              # BullMQ 任务运行时 + 内核 sweep
-│   ├── media/             # 媒体与附件
-│   ├── backup/            # 导出 / 导入
+│   ├── media/             # 媒体与附件（ADR-0014）
+│   ├── backup/            # 导出 / 导入（ADR-0018）
 │   ├── reseller/          # SP-V1 渠道伙伴
-│   ├── observability/     # 指标 / OTel 追踪
+│   ├── observability/     # 指标 / OTel 追踪（ADR-0015）
 │   ├── mcp/               # MCP 传输适配
 │   ├── runtime/           # 跨副本运行时一致性
 │   ├── lib/               # 业务逻辑库（框架无关）
@@ -87,12 +97,12 @@ apps/web/
 │   │   ├── (account)/account/  # 账户中心（notifications/security/api-keys）
 │   │   ├── (admin)/admin/ # 管理后台路由组
 │   │   ├── auth/oauth/    # 第三方登录回调
-│   │   ├── api/           # BFF 转发路由（notifications/store/plugins）
-│   │   ├── feed.xml/      # SEO feed
+│   │   ├── api/           # BFF 转发路由（notifications/catalog/store/llm-gateway）
+│   │   ├── feed.xml/      # SEO feed（ADR-0011）
 │   │   └── preview/       # 主题预览
 │   ├── components/        # React 组件
 │   │   └── ui/            # shadcn/ui 组件（复制式）
-│   ├── i18n/              # 国际化
+│   ├── i18n/              # 国际化（ADR-0016）
 │   ├── lib/               # BFF、页面解析器等
 │   └── proxy.ts           # /admin 鉴权（Next 16 替代 middleware）
 └── package.json
@@ -115,7 +125,7 @@ packages/db/
 
 ## packages/sdk
 
-类型安全的 API 契约与客户端，运行时依赖 `zod` 与 `sanitize-html`。
+类型安全的 API 契约与客户端，仅运行时依赖 `zod`。
 
 ```
 packages/sdk/
@@ -137,7 +147,7 @@ packages/sdk/
 
 ## packages/plugins/*
 
-随内核分发的内置插件，每个是独立的 workspace 包。
+内置插件，每个是独立的 workspace 包。
 
 ```
 packages/plugins/<name>/

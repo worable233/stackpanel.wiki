@@ -1,7 +1,5 @@
 # 运行项目
 
-StackPanel 有两种启动方式：PM2 常驻运行（api + web 两个进程）与 watch 开发模式（API、Web 分别热重载）。
-
 ## PM2 模式（推荐）
 
 PM2 配置在 `ecosystem.config.cjs` 中，启动两个进程：
@@ -54,7 +52,7 @@ Fastify logger 配置了 `redact`，自动屏蔽请求中的敏感头：
 
 ## 数据库迁移
 
-数据库为 **PostgreSQL**（唯一存储引擎）。仓库约定**手写 `migration.sql`**、用 `migrate deploy` 应用，**不得使用 `migrate dev`**（它会隐式生成基线、污染迁移历史）。
+数据库为 **PostgreSQL**（唯一引擎，见 ADR-0019）。仓库约定**手写 `migration.sql`**、用 `migrate deploy` 应用，**不得使用 `migrate dev`**（它会隐式生成基线、污染迁移历史）。
 
 ```bash
 # 修改 packages/db/prisma/schema.prisma 后，生成增量 SQL（对当前库与目标 schema 取差集；人工审阅后落到新迁移目录）

@@ -34,11 +34,11 @@
 
 插件激活时，运行时执行以下检查：
 
-1. 循环检测：深度优先遍历 `requires`，发现循环依赖则拒绝激活
-2. 存在性：非 optional 依赖必须已注册，否则拒绝激活
-3. 版本匹配：如果声明了 `range`，依赖版本必须满足范围
-4. 依赖激活：依赖插件会递归激活
-5. consumes / inject 校验：见下文与[扩展点](Plugin-Extension-Points)；非 optional 的消费项与 `inject` 服务必须已满足
+1. **循环检测** — 深度优先遍历 `requires`，发现循环依赖则拒绝激活
+2. **存在性** — 非 optional 依赖必须已注册，否则拒绝激活
+3. **版本匹配** — 如果声明了 `range`，依赖版本必须满足范围
+4. **依赖激活** — 依赖插件会递归激活
+5. **consumes / inject 校验** — 见下文与[扩展点](Plugin-Extension-Points)；非 optional 的消费项与 `inject` 服务必须已满足
 
 ### optional 依赖
 
@@ -87,7 +87,7 @@ epay (provides: payment.provider)
 
 网关插件（epay 等）通过 `provides: payment.provider` 向内核登记支付渠道，回调验签后调
 `ctx.payments.settle`；store 注册 `payment.settlement` 处理器由内核同步调度。二者都不再
-声明对对方的 `requires`——支付/钱包是内核平台服务，双方只与内核交互。
+声明对对方的 `requires`——支付/钱包为内核服务（见 ADR-0006）。
 
 当前声明 `requires: ['store']` 的业务插件包括：`store-wallet`、`store-product-server`、
 `store-product-card`、`catalog`、`zjmf-upstream`、`zjmf-compat`（多数用

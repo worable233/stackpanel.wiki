@@ -1,7 +1,5 @@
 # 构建项目
 
-`pnpm build` 分两步执行：先编译所有插件与主题的前端包，再按 workspace 拓扑顺序递归构建。
-
 ## 构建命令
 
 ```bash
@@ -26,16 +24,16 @@ pnpm -r build        # 递归构建所有 workspace 包
 
 ## 产物说明
 
-| 包                | 产物路径                                       | 构建工具               |
-| ----------------- | ---------------------------------------------- | ---------------------- |
-| `@stackpanel/api` | `apps/api/dist/`                               | tsup                   |
-| `@stackpanel/web` | `apps/web/.next/`                              | Next.js (Turbopack)    |
-| `@stackpanel/sdk` | `packages/sdk/dist/`                           | tsc                    |
-| `@stackpanel/spec`| `packages/spec/dist/`                          | tsc                    |
-| `@stackpanel/ui`  | `packages/ui/dist/`                            | tsc                    |
-| `@stackpanel/db`  | `packages/db/dist/` + `src/generated/prisma/`  | tsup + Prisma generate |
-| 内置插件          | `packages/plugins/*/dist/`                     | esbuild (build-plugin.mjs)   |
-| 前端包            | `packages/*/frontend/dist/`                    | esbuild (build-frontend.mjs) |
+| 包                | 产物路径                            | 构建工具                     |
+| ----------------- | ----------------------------------- | ---------------------------- |
+| `@stackpanel/api` | `apps/api/dist/`                    | tsup                         |
+| `@stackpanel/web` | `apps/web/.next/`                   | Next.js (Turbopack)          |
+| `@stackpanel/sdk` | `packages/sdk/dist/`                | tsc                          |
+| `@stackpanel/spec` | `packages/spec/dist/`              | tsc                          |
+| `@stackpanel/ui`  | `packages/ui/dist/`                 | tsc                          |
+| `@stackpanel/db`  | `packages/db/dist/` + `src/generated/prisma/` | tsup + Prisma generate |
+| 内置插件          | `packages/plugins/*/dist/`          | esbuild (build-plugin.mjs)   |
+| 前端包            | `packages/*/frontend/dist/`         | esbuild (build-frontend.mjs) |
 
 ## 类型检查与 Lint
 
@@ -62,4 +60,4 @@ CI 门禁封禁 copyleft 协议（GPL/LGPL/AGPL/MPL/EPL/CDDL 及其 `-or-later` 
 pnpm plugin:pack <plugin-name>
 ```
 
-打包与签名细节见 [插件打包与签名](Plugin-Packaging)。
+详见 [插件打包与签名](Plugin-Packaging)。

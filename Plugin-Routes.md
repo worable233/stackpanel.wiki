@@ -34,6 +34,10 @@ type PluginRoute = HandledPluginRoute | RawPluginRoute;
 
 大多数路由用默认的 `kind: 'handler'`；仅当需要流式转发、透传任意状态码/大 body 时才用 `kind: 'raw'`（见 [透传路由](#透传路由raw)）。
 
+需要经 Open Platform API、MCP 或内核 Agent 调用的 route 必须是 `handler` 路由，并在
+`manifest.capabilities` 中声明对应 Capability。详见[插件 Capability](Plugin-Capabilities)和
+[插件 Agent Surface](Plugin-Agent-Surface)。
+
 ## 路由路径
 
 路径以 `/` 开头，支持 `:param` 路径参数：
@@ -181,7 +185,7 @@ export default definePlugin({
 });
 ```
 
-> 插件不得使用裸 DB。`PluginContext` 不提供数据库句柄（`ctx.db` 已移除）；所有自有数据经 `ctx.extensions` / `ctx.tx` 访问。
+> 插件不得使用裸 DB。`PluginContext` 不提供数据库句柄（ADR-0008 §1：`ctx.db` 已物理删除）；所有自有数据经 `ctx.extensions` / `ctx.tx` 访问（ADR-0008 / ADR-0009）。
 
 ## 透传路由（raw）
 

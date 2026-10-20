@@ -1,9 +1,7 @@
 # API 路由参考
 
-交互式文档：`http://127.0.0.1:3001/docs`（需 `platform.admin` 权限）。所有错误响应
-为 RFC 7807 `application/problem+json`，格式与错误码见 [错误处理](Api-Error-Handling)。
-
-路径中未特别说明的 `:id`、`:ns`、`:name` 均为路径参数。
+> 交互式文档：`http://127.0.0.1:3001/docs`。所有错误响应为 RFC 7807
+> `application/problem+json`（见 [错误处理](Api-Error-Handling)）。
 
 ## 公开接口
 
@@ -15,24 +13,24 @@
 | ---- | --------- | ------------------------------------------------------------ |
 | GET  | `/health` | 存活探针，返回 status/uptime/timestamp                       |
 | GET  | `/ready`  | 就绪探针，探测 PostgreSQL + Redis + 对象存储，任一不可用返回 503 |
-| GET  | `/metrics`| Prometheus 指标。设置 `METRICS_TOKEN` 时要求 `Authorization: Bearer <token>` 匹配，否则只应答回环调用者，非回环请求返回 404 |
+| GET  | `/metrics`| Prometheus 指标（需 `METRICS_TOKEN` 或回环访问，见部署文档） |
 
 ### 认证（公开）
 
 | 方法 | 路径                        | 限流         | 说明                          |
 | ---- | --------------------------- | ------------ | ----------------------------- |
 | POST | `/login`                    | 5/min（插件）| 本地登录，返回 token + user   |
-| POST | `/register`                 | 5/min（插件）| 本地注册（201），返回 token + user |
+| POST | `/register`                 | 5/min（插件）| 本地注册，返回 token + user   |
 | GET  | `/auth/oauth/providers`     | 10/min       | OAuth 提供者列表              |
 | GET  | `/auth/oauth/:id/authorize` | 10/min       | 获取 OAuth 授权 URL           |
 | POST | `/auth/oauth/:id/callback`  | 10/min       | OAuth 回调，返回 token + user |
-| GET  | `/auth/session`             | 无           | 轻量会话探针，未登录返回 `{ user: null }` |
+| GET  | `/auth/session`             | 无           | 轻量会话探针（永不 401）      |
 
 ### 平台信息
 
 | 方法 | 路径               | 说明                                 |
 | ---- | ------------------ | ------------------------------------ |
-| GET  | `/platform/info`   | 公开平台信息（`Cache-Control: max-age=60`） |
+| GET  | `/platform/info`   | 公开平台信息（Cache-Control: 60s）   |
 | GET  | `/platform/brand`  | 平台品牌（logo/favicon 相对 URL）    |
 | GET  | `/platform/brand/:kind` | 品牌文件字节（logo / favicon）  |
 
@@ -42,7 +40,7 @@
 | ---- | ---------------- | -------------------------- |
 | GET  | `/seo/sitemap`   | 聚合各插件的 sitemap       |
 | GET  | `/seo/feed`      | 聚合 feed                  |
-| GET  | `/seo/meta`      | 单页 SEO meta（`path`、`params` 查询参数） |
+| GET  | `/seo/meta`      | 单页 SEO meta              |
 | GET  | `/seo/robots`    | robots                     |
 
 ### 主题
@@ -71,49 +69,47 @@
 
 ### 导航
 
-| 方法 | 路径           | 认证           | 说明     |
-| ---- | -------------- | -------------- | -------- |
-| GET  | `/nav/public`  | 无             | 公开导航 |
-| GET  | `/nav/account` | 需认证         | 账户导航 |
+| 方法 | 路径           | 认证   | 说明     |
+| ---- | -------------- | ------ | -------- |
+| GET  | `/nav/public`  | 无     | 公开导航 |
+| GET  | `/nav/account` | 需认证 | 账户导航 |
 | GET  | `/nav/admin`   | platform.admin | 管理导航 |
 
 ## 认证用户接口
 
 需要会话（Bearer token 或 Cookie）。
 
-| 方法   | 路径                                | 说明                                |
-| ------ | ----------------------------------- | ----------------------------------- |
-| POST   | `/logout`                           | 登出（吊销会话并清除 Cookie，204）  |
-| GET    | `/auth/me`                          | 当前用户信息                        |
-| GET    | `/auth/identities`                  | 已绑定的外部身份                    |
-| GET    | `/permissions/check?permission=xxx` | 权限检查                            |
-| POST   | `/frontend/audit`                   | 前端审计事件（120/min）             |
-| GET    | `/plugins/:id/action-targets`       | 插件可操作路由（POST/PATCH/DELETE） |
-| GET    | `/notifications`                    | 当前用户通知（`cursor` / `limit` 游标分页） |
-| GET    | `/notifications/unread-count`       | 未读通知数                          |
-| GET    | `/notifications/stream`             | 通知 SSE 流（`text/event-stream`）  |
-| POST   | `/notifications/:id/read`           | 标记单条已读                        |
-| POST   | `/notifications/read-all`           | 全部标记已读                        |
-| GET    | `/me/api-tokens`                    | 本人 API Token 列表                 |
-| GET    | `/me/api-tokens/scopes`             | 可授予的 scope                      |
-| POST   | `/me/api-tokens`                    | 创建 API Token（30/min）            |
-| PATCH  | `/me/api-tokens/:id`                | 更新 API Token（30/min）            |
-| DELETE | `/me/api-tokens/:id`                | 吊销 API Token（30/min）            |
-| GET    | `/me/api-tokens/:id/usage`          | 本人该 Token 调用审计               |
+| 方法 | 路径                                | 说明                                |
+| ---- | ----------------------------------- | ----------------------------------- |
+| POST | `/logout`                           | 登出（吊销会话并清除 Cookie）       |
+| GET  | `/auth/me`                          | 当前用户信息                        |
+| GET  | `/auth/identities`                  | 已绑定的外部身份                    |
+| GET  | `/permissions/check?permission=xxx` | 权限检查                            |
+| POST | `/frontend/audit`                   | 前端审计事件（120/min）             |
+| GET  | `/plugins/:id/action-targets`       | 插件活动路由表（含 GET finder，供同源 BFF 代理校验） |
+| GET  | `/notifications`                    | 当前用户通知（游标分页）            |
+| GET  | `/notifications/unread-count`       | 未读通知数                          |
+| POST | `/notifications/:id/read`           | 标记单条已读                        |
+| POST | `/notifications/read-all`           | 全部标记已读                        |
+| GET  | `/me/api-tokens`                    | 本人 API Token 列表                 |
+| GET  | `/me/api-tokens/scopes`             | 可授予的 scope                      |
+| POST | `/me/api-tokens`                    | 创建 API Token（30/min）            |
+| PATCH| `/me/api-tokens/:id`                | 更新 API Token（30/min）            |
+| DELETE| `/me/api-tokens/:id`               | 吊销 API Token（30/min）            |
+| GET  | `/me/api-tokens/:id/usage`          | 本人该 Token 调用审计               |
 
 ### 媒体
 
-| 方法   | 路径                  | 认证   | 说明               |
-| ------ | --------------------- | ------ | ------------------ |
+| 方法   | 路径                  | 认证   | 说明             |
+| ------ | --------------------- | ------ | ---------------- |
 | POST   | `/media`              | 需认证 | 上传媒体（20/min） |
-| GET    | `/media`              | 需认证 | 媒体列表           |
-| GET    | `/media/:id`          | 无     | 媒体元数据         |
-| GET    | `/media/:id/content`  | 无     | 媒体内容（600/min） |
-| GET    | `/media/:id/references` | 需认证 | 媒体的引用位置   |
-| PATCH  | `/media/:id`          | 需认证 | 更新媒体           |
-| DELETE | `/media/:id`          | 需认证 | 删除媒体           |
+| GET    | `/media`              | 需认证 | 媒体列表         |
+| GET    | `/media/:id`          | 无     | 媒体元数据       |
+| GET    | `/media/:id/content`  | 无     | 媒体内容         |
+| PATCH  | `/media/:id`          | 需认证 | 更新媒体         |
+| DELETE | `/media/:id`          | 需认证 | 删除媒体         |
 
-### 自定义模型
+### 自定义模型（Extension）
 
 插件通过 `defineModel` 注册的自定义资源，按 `:ns` / `:name` 暴露：
 
@@ -127,7 +123,7 @@
 
 ## 管理员接口
 
-需要 `platform.admin` 权限。
+需要 `platform.admin` 权限（等价于旧的 ADMIN 角色）。
 
 ### 用户管理
 
@@ -173,8 +169,6 @@
 | GET   | `/admin/signing`       | 签名状态                 |
 | PATCH | `/admin/signing`       | 设置/清除签名公钥        |
 
-密钥存储未启用时，密钥读写接口统一返回 501 `secret.storage.disabled`。
-
 ### 平台信息与品牌
 
 | 方法   | 路径                    | 说明             |
@@ -214,10 +208,10 @@
 
 | 方法   | 路径                                       | 说明               |
 | ------ | ------------------------------------------ | ------------------ |
-| GET    | `/admin/market/plugins`                    | 市场插件列表       |
-| GET    | `/admin/market/themes`                     | 市场主题列表       |
-| POST   | `/admin/market/plugins/:id/install`        | 安装/升级插件      |
-| POST   | `/admin/market/themes/:id/install`         | 安装/升级主题      |
+| GET    | `/market/admin/plugins`                    | 市场插件列表       |
+| GET    | `/market/admin/themes`                     | 市场主题列表       |
+| POST   | `/market/admin/plugins/:id/install`        | 安装/升级插件      |
+| POST   | `/market/admin/themes/:id/install`         | 安装/升级主题      |
 | GET    | `/admin/jobs/dead-letter`                  | 死信任务列表       |
 | POST   | `/admin/jobs/dead-letter/:id/retry`        | 重试死信任务       |
 | GET    | `/admin/currency-rates`                    | 汇率列表           |
@@ -267,15 +261,14 @@
 
 ## 开放平台接口（`/api/v1`）
 
-对外承诺的稳定契约。认证为会话或平台 API Token；声明了 scope 的端点要求 Token 具备
-该 scope，写操作还需 `Idempotency-Key` 请求头。内核拥有的端点见
-`apps/api/src/routes/open-api-v1.ts`，插件能力经 `manifest.capabilities` 贡献并由
-dispatcher 分发。完整清单以 `/docs` 的 `open-api` 标签与 `/api/v1/capabilities` 为准。
+对外承诺的稳定契约，认证为会话或平台 API Token；写操作需 `Idempotency-Key`。
+内核拥有的端点见 `apps/api/src/routes/open-api-v1.ts`，插件能力经 `manifest.capabilities`
+贡献并由 dispatcher 分发。完整清单以 `/docs` 的 `open-api` 标签与 `/api/v1/capabilities` 为准。
 
 | 方法  | 路径                          | 鉴权                         | 说明             |
 | ----- | ----------------------------- | ---------------------------- | ---------------- |
 | GET   | `/api/v1/platform`            | 无（Cache-Control: 60s）     | 平台信息         |
-| PATCH | `/api/v1/platform`            | `platform.admin`             | 更新平台信息（幂等写） |
+| PATCH | `/api/v1/platform`            | `platform.admin`             | 更新平台信息     |
 | GET   | `/api/v1/me`                  | 会话 / Token                 | 当前身份与 scope |
 | GET   | `/api/v1/capabilities`        | 会话 / Token                 | 可用能力项       |
 | GET   | `/api/v1/wallet/balance`      | 会话 / Token                 | 钱包余额         |
@@ -283,13 +276,15 @@ dispatcher 分发。完整清单以 `/docs` 的 `open-api` 标签与 `/api/v1/ca
 | GET   | `/api/v1/wallet/accounts`     | `platform.admin`             | 全部钱包账户     |
 | GET   | `/api/v1/users`               | `user:read`                  | 用户列表         |
 | GET   | `/api/v1/users/:id`           | `user:read`                  | 用户详情         |
-| POST  | `/api/v1/users`               | `user:write`                 | 创建用户（幂等写） |
-| PATCH | `/api/v1/users/:id`           | `user:write`                 | 更新用户（幂等写） |
-| POST  | `/api/v1/users/:id/reset-password` | `user:write`            | 重置密码（幂等写） |
-| POST  | `/api/v1/users/:id/wallet`    | `user:write`                 | 调整钱包（幂等写） |
-| POST  | `/api/v1/users/:id/services`  | `user:write`                 | 赠送服务（幂等写） |
+| POST  | `/api/v1/users`               | `user:write`                 | 创建用户         |
+| PATCH | `/api/v1/users/:id`           | `user:write`                 | 更新用户         |
+| POST  | `/api/v1/users/:id/reset-password` | `user:write`            | 重置密码         |
+| POST  | `/api/v1/users/:id/wallet`    | `user:write`                 | 调整钱包         |
+| POST  | `/api/v1/users/:id/services`  | `user:write`                 | 赠送服务         |
 
 ### MCP
+
+完整接入方式、stdio bridge 和安全要求见 [MCP](Mcp-Introduction)。
 
 | 方法   | 路径   | 说明                                                         |
 | ------ | ------ | ------------------------------------------------------------ |
@@ -300,6 +295,7 @@ dispatcher 分发。完整清单以 `/docs` 的 `open-api` 标签与 `/api/v1/ca
 ## 渠道接口（`/sp/v1`）
 
 Ed25519 请求签名认证，按渠道 scope 授权；写操作需 `Idempotency-Key`。
+完整请求、签名、响应与 webhook 协议见 [StackPanel Partner API v1](Partner-Sp-V1)。
 
 | 方法 | 路径                       | scope           | 说明             |
 | ---- | -------------------------- | --------------- | ---------------- |
@@ -314,7 +310,6 @@ Ed25519 请求签名认证，按渠道 scope 授权；写操作需 `Idempotency-
 
 ## 插件路由
 
-插件路由由 `PluginDispatcher` 动态分发，路径由插件声明。在 `/docs` 的 `plugins` 标签
-下查看已安装插件的路由。
+插件路由由 `PluginDispatcher` 动态分发，路径由插件声明。在 `/docs` 的 `plugins` 标签下查看已安装插件的路由。
 
 插件路由支持 `:param` 路径参数，认证和权限由插件声明。

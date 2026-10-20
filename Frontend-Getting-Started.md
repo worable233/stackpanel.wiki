@@ -1,8 +1,10 @@
 # 快速上手：开发插件前端
 
-做一个最小的插件前端，包含一个公开页面、一个 Finder 和一个管理后台页面，跑通从写代码到在后台看到效果的完整链路。字段细节先不用记，跑通后再查[前端清单](Frontend-Manifest)。
+本教程从零做一个最小的插件前端，包含一个公开页面、一个 Finder 和一个管理后台页面。照着做完，你会跑通「写代码 → 编译 → 在后台看到效果」的完整闭环。
 
-## 前置
+> 目标读者：会用 React，但第一次接触 StackPanel 前端包。字段细节先不用记，跑通后再查[前端清单](Frontend-Manifest)。
+
+## 0. 前置
 
 - 仓库已 `pnpm install`，开发服务能跑起来（见[运行项目](Core-Run)）。
 - 已经知道怎么创建插件后端。若还没有，先看[插件开发准备](Plugin-Prepare)。
@@ -29,8 +31,8 @@ packages/plugins/my-plugin/
 
 两个前端入口的分工，是理解这套系统的关键：
 
-- `index.tsx` 在服务端渲染。放公开页面（`pages`）、数据源（`finders`），以及路由声明（`ui.adminRoutes`）。
-- `admin.tsx` 在客户端渲染（文件首行 `'use client'`）。放交互式管理后台页面组件（`adminPages`）。
+- `index.tsx` 在**服务端**渲染。放公开页面（`pages`）、数据源（`finders`），以及路由**声明**（`ui.adminRoutes`）。
+- `admin.tsx` 在**客户端**渲染（文件首行 `'use client'`）。放交互式管理后台页面组件（`adminPages`）。
 
 ## 2. 服务端入口：页面与 Finder
 
@@ -84,7 +86,7 @@ export default frontend;
 
 要点：
 
-- `pages[].component` 是组件在 `pageComponents` 里的键，不是函数名。
+- `pages[].component` 是**组件在 `pageComponents` 里的键**，不是函数名。
 - `data` 声明了页面要预先取哪些数据：`{ finder, as }` 表示用 `my-plugin.status` 这个 Finder，把结果注入组件的 `props.data.status`。
 - `ui.adminRoutes` 只声明路由；组件不在这里。
 
@@ -135,7 +137,7 @@ export const adminPages = {
 要点：
 
 - 首行必须是 `'use client'`。
-- 导出名必须是 `adminPages`，类型为 `Record<component名, 组件>`。
+- 导出名必须是 `adminPages`（一个 `Record<component名, 组件>`）。
 - 它同样通过 `props.data` 拿到 `adminRoutes[].data` 里声明的数据。
 
 ## 4. 编译
@@ -147,12 +149,12 @@ pnpm build:frontend
 这一步会：
 
 1. 把 `src/index.tsx` 编成 `frontend/dist/index.js`，`src/admin.tsx` 编成 `frontend/dist/admin.js`；
-2. 重新生成 `frontend/manifest.json`（不要手改它）；
+2. 重新生成 `frontend/manifest.json`（**不要手改它**）；
 3. 把产物分发到 `data/plugins/<id>/frontend/`，并更新 `apps/web/src/lib/frontend-registry.ts` 与 `frontend-client-registry.ts`。
 
-## 5. 运行与验证
+## 5. 让它跑起来
 
-开发内置插件时，改完后按顺序执行：
+开发内置插件时，改完后：
 
 ```bash
 pnpm --filter @stackpanel/plugin-my-plugin typecheck   # 可选，先过类型
@@ -163,20 +165,20 @@ pnpm --filter @stackpanel/plugin-my-plugin build
 touch apps/api/src/app.ts
 ```
 
-然后在浏览器打开：
+然后在浏览器：
 
 - 公开页面：`/my-plugin`
 - 管理后台页面：`/admin/plugin/my-plugin/overview`（需管理员登录）
 
 能正常看到内容，就说明两个入口都接通了。
 
-打包上传给外部使用时执行 `pnpm plugin:pack my-plugin`，再到管理后台 `/admin/plugins` 上传启用。
+> 打包上传给外部使用时：`pnpm plugin:pack my-plugin`，再到管理后台 `/admin/plugins` 上传启用。
 
-## 6. 声明表单提交操作
+## 6. 加一个「提交表单」的操作
 
-纯展示之外，最常见的需求是提交。平台用**声明式操作（actions）**统一处理鉴权、输入校验、审计与转发，你在前端只写 `action={executor}`，后端只提供对应路由。
+纯展示之外，最常见的需求是提交。平台用**声明式操作（actions）**统一处理鉴权、输入校验、审计与转发——你在前端只写 `action={executor}`，后端只提供对应路由。
 
-第一步，在 `src/index.tsx` 的 `ui.actions` 里声明：
+在 `src/index.tsx` 的 `ui.actions` 里声明：
 
 ```tsx
 ui: {
@@ -193,7 +195,7 @@ ui: {
 },
 ```
 
-第二步，在 `admin.tsx` 里把它接到表单上：
+在 `admin.tsx` 里用：
 
 ```tsx
 function MyPluginAdminPage(props: AdminPageComponentProps): ReactElement {
@@ -210,3 +212,12 @@ function MyPluginAdminPage(props: AdminPageComponentProps): ReactElement {
 ```
 
 `props.actions['<action id>']` 是一个可直接传给原生 `<form action>` 的 Server Action。详见[管理后台扩展](Frontend-Admin-Extensions#声明式插件操作actions)。
+
+## 7. 接下来读什么
+
+- 字段与所有能力：[前端清单](Frontend-Manifest)
+- 路由、动态参数、通配：[页面路由](Frontend-Pages)
+- 数据获取细节：[Finder 数据源](Frontend-Finders)
+- 管理后台路由 / 操作 / Widget：[管理后台扩展](Frontend-Admin-Extensions)
+- 组件库与样式规则：[UI 与样式约定](Frontend-Ui-Conventions)
+- 出问题了：[常见坑与排查](Frontend-Troubleshooting)

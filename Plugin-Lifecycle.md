@@ -23,40 +23,40 @@ onRegister  onActivate   onDeactivate    (清理)
 
 插件被 `runtime.register()` 注册后进入此状态。此时：
 
-- 路由已绑定到 Dispatcher，但 `isActive()` 返回 false，请求会得到 404。
-- `onRegister` 回调已执行。
-- 扩展点未注册。
-- 事件订阅未生效。
-- 路由不可访问。
+- ✅ 路由已绑定到 Dispatcher（但 `isActive()` 返回 false，请求会得到 404）
+- ✅ `onRegister` 回调已执行
+- ❌ 扩展点未注册
+- ❌ 事件订阅未生效
+- ❌ 路由不可访问
 
 ### active（已激活）
 
 插件被 `runtime.activate()` 激活后进入此状态。此时：
 
-- 路由可访问（`isActive()` 返回 true）。
-- `onActivate` 回调已执行。
-- 扩展点已注册（其他插件可消费）。
-- 事件订阅已生效。
-- 角色权限模板已合并到 RBAC。
+- ✅ 路由可访问（`isActive()` 返回 true）
+- ✅ `onActivate` 回调已执行
+- ✅ 扩展点已注册（其他插件可消费）
+- ✅ 事件订阅已生效
+- ✅ 角色权限模板已合并到 RBAC
 
 ### 回到 registered（已停用）
 
 插件被 `runtime.deactivate()` 停用后回到 registered 状态。此时：
 
-- `onDeactivate` 回调已执行。
-- 事件订阅已取消。
-- 扩展点已注销。
-- 角色权限模板已移除。
-- 路由仍绑定但返回 404。
+- `onDeactivate` 回调已执行
+- 事件订阅已取消
+- 扩展点已注销
+- 角色权限模板已移除
+- 路由仍绑定但返回 404
 
 ### 移除（已注销）
 
 插件被 `runtime.unregister()` 完全移除。此时：
 
-- 如果仍为 active，先执行 deactivate。
-- 扩展点全部注销。
-- 路由从 Dispatcher 移除。
-- 从运行时 Map 中删除。
+- 如果仍为 active，先执行 deactivate
+- 扩展点全部注销
+- 路由从 Dispatcher 移除
+- 从运行时 Map 中删除
 
 ## 激活安全检查
 

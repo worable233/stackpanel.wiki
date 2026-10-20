@@ -15,11 +15,10 @@ interface EventBus {
 
 事件总线通过 `PluginContext` 注入：`ctx.events`。
 
-总线提供两种语义不同的分发模式，按用途选择。
+两种分发模式各司其职，不要混用：
 
-`publish` / `subscribe` 是事实广播：监听者只观察，不能改变已发生的事。单个监听器抛错会被隔离，不影响发布者和其它监听器。
-
-`intercept` / `waterfall` 是同步的 around-pipeline：拦截器可以改写值或短路，需要影响到调用方结果的场景用它，见下方「拦截事件（waterfall）」。
+- **`publish` / `subscribe`——事实广播**。监听者只观察，不能改变已发生的事。单个监听器抛错会被隔离，不影响发布者和其它监听器。
+- **`intercept` / `waterfall`——同步 around-pipeline**。拦截器是策略，可以改写值或短路。见下方「拦截事件（waterfall）」。
 
 ## 已声明的平台事件
 
@@ -119,7 +118,7 @@ const priced = ctx.events.waterfall('store.order.price', { unit: 10000 }, (value
 
 ## 集群行为
 
-事件总线是**事务性 outbox + Redis Pub/Sub**：`publish` 落 `outbox_events` 表，relay 循环认领未投递行并在本地重投 + 广播到 Redis 频道（`sp:pubsub:events`），其他副本订阅后再本地投递。因此配置 Redis 时事件可跨副本传播，且进程崩溃不会丢事件（至少一次）。
+事件总线是**事务性 outbox + Redis Pub/Sub**（ADR-0013）：`publish` 落 `outbox_events` 表，relay 循环认领未投递行并在本地重投 + 广播到 Redis 频道（`sp:pubsub:events`），其他副本订阅后再本地投递。因此配置 Redis 时事件可跨副本传播，且进程崩溃不会丢事件（至少一次）。
 
 - 本地投递由 relay 负责（不再在 `publish` 内直接 emit），存在轻微延迟；relay 间隔默认 2s。
 - 未配置 Redis（开发回退）时仅在进程内传播。

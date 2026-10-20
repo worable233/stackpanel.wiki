@@ -18,7 +18,9 @@
 | `fulfillment.provider`    | 履约/交付物提供方                 | `FulfillmentProvider`         | store         |
 | `store.productType`       | 商品类型插件（类型定义+本地履约） | `ProductTypeProvider`         | store         |
 | `upstream.product.source` | 上游商品数据源（商品表单关联）    | `UpstreamProductSource`       | store         |
-| `notification.channel`    | 通知外部渠道（预留，无消费方）    | 插件实现，监听 `notification.created` | —     |
+| `notification.channel`    | 通知外部渠道（内核调度投递）      | `NotificationChannel`         | 内核          |
+| `identity.challengeSender`| 验证码发送渠道（邮箱/短信）       | `IdentityChallengeSender`     | 内核          |
+| `captcha.provider`        | 人机验证提供者                    | `CaptchaProvider`             | 内核          |
 | `routes`                  | 预留（路由已改为声明式 `routes`） | `PluginRoute`                 | —             |
 | `event.listener`          | 预留（监听已改为声明式 `eventListeners`） | `PluginEventListener` | —        |
 
@@ -122,8 +124,8 @@ interface PaymentSettlementHandler {
 - 处理器必须**幂等**——同一笔结算重复调用不应产生副作用。
 - 内核还提供 `ctx.payments` 的 `create`/`release`/`cancel`/`sweepExpired` 与
   `ctx.wallet` 的 `credit`/`debit`/`adjust`/`listLedger` 等平台能力，供任意插件使用。
-- 支付与钱包属于内核服务，不由某个插件实现：网关插件只负责发起支付与回调验签，
-  结算由内核 `PaymentService` 统一编排。
+
+详见 ADR-0006 支付/钱包平台化。
 
 ## NavItem
 
@@ -152,6 +154,40 @@ interface AdminDashboardWidgetMeta {
 ```
 
 `GET /admin/ui/widgets` 端点返回所有激活插件贡献的 Widget，包含 `pluginId`。Widget 的渲染组件需在插件 frontend 包的 `ui.adminWidgets` 中以 Widget `id` 为键声明。
+
+## NotificationChannel
+
+外部通知渠道（邮件 / Webhook / 短信）。**内核拥有调度**：`NotificationDispatcher` 订阅
+`notification.created`/`updated`，对每个 `wants()` 为真的渠道落一条可重试的投递记录再调用 `deliver()`。
+
+```typescript
+interface NotificationChannel {
+  readonly id: string;
+  readonly name: string;
+  /** 是否处理这条通知（类型偏好/退订）；省略=全接。 */
+  wants?(dispatch: NotificationDispatch): boolean | Promise<boolean>;
+  /** 投递一条；抛错=请求内核指数退避重试，成功返回=已投递。 */
+  deliver(dispatch: NotificationDispatch): Promise<void>;
+}
+
+interface NotificationDispatch {
+  notificationId: string; // 幂等锚点
+  userId: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  data: Record<string, unknown> | null;
+  status: 'info' | 'active' | 'success' | 'error';
+  progress: number | null;
+  createdAt: string;
+}
+```
+
+- 收件人授权、投递记录、幂等键、退避重试与失败重投**均归内核**；渠道不做 DB 访问、不做自己的去重。
+- 内核按 `(notificationId, channelId)` 幂等，重放/多副本只会合并到同一投递行。
+- 详见 [`core/notifications.md`](Core-Notifications#通知渠道分发notificationchannel)；参考实现
+  `@stackpanel/plugin-smtp`（`StackPanel-plugins` 仓）。
 
 ## provides / consumes 声明
 

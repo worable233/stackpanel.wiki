@@ -55,15 +55,15 @@ export default definePlugin({
 
 两个源码入口：
 
-- `src/index.tsx` — 服务端入口：公开页面（`pages`）、Finder、账户页，以及路由声明（`ui.adminRoutes` / `ui.accountRoutes`）。
-- `src/admin.tsx` — 客户端入口（`'use client'`）：交互式管理后台页面（`adminPages`）。见[管理后台页面入口](Frontend-Admin-Extensions#管理后台页面入口srcadmintsx)。
+- `src/index.tsx` — **服务端**入口：公开页面（`pages`）、Finder、账户页，以及路由**声明**（`ui.adminRoutes` / `ui.accountRoutes`）。
+- `src/admin.tsx` — **客户端**入口（`'use client'`）：交互式管理后台页面（`adminPages`）。见[管理后台页面入口](Frontend-Admin-Extensions#管理后台页面入口srcadmintsx)。
 
-> `frontend/manifest.json` 由 `pnpm build:frontend` 生成，不要手改。
+> `frontend/manifest.json` 由 `pnpm build:frontend` 生成，**不要手改**。
 
 
 ### `dist/`
 
-`scripts/build-plugin.mjs` 的编译产物。上传 ZIP 时只包含 `dist/index.js` 和 `dist/index.js.map`，不包含 `.d.ts` 文件（上传校验会把 `.d.ts` 当作源码 `.ts` 拒绝）。
+`scripts/build-plugin.mjs` 的编译产物。**上传 ZIP 时只包含 `dist/index.js` 和 `dist/index.js.map`**，不包含 `.d.ts` 文件（上传校验会把 `.d.ts` 当作源码 `.ts` 拒绝）。
 
 ## ZIP 包结构
 

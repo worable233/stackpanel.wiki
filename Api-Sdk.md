@@ -1,12 +1,11 @@
 # SDK 客户端
 
-`@stackpanel/sdk` 是类型安全的 API 客户端。它只负责请求、响应校验与错误归一化，
-不含业务逻辑。
+`@stackpanel/sdk` 提供类型安全的 API 客户端，零业务逻辑，仅做请求和响应验证。
 
 ## 安装
 
-SDK 发布在 npm（`@stackpanel/sdk@0.4.0`，`publishConfig.access=public`，带
-provenance）：
+SDK 是已发布到 npm 的公开包（`@stackpanel/sdk@0.4.0`，`publishConfig.access=public`，
+带 provenance）。第三方可：
 
 ```bash
 pnpm add @stackpanel/sdk
@@ -22,8 +21,8 @@ pnpm add @stackpanel/sdk
 }
 ```
 
-SDK 版本与内核契约版本（`@stackpanel/spec` 的 `KERNEL_API_VERSION`）联动：
-`.github/workflows/publish-packages.yml` 在 `sdk-v*` 标签时校验两者一致后发布。
+> SDK 版本与内核契约版本（`@stackpanel/spec` 的 `KERNEL_API_VERSION`）联动，
+> 由 `.github/workflows/publish-packages.yml` 在 `sdk-v*` 标签时校验并发布。
 
 ## 创建客户端
 
@@ -33,7 +32,7 @@ import { ApiClient } from '@stackpanel/sdk';
 const api = new ApiClient({
   baseUrl: 'http://127.0.0.1:3001',
   timeoutMs: 10_000, // 可选，默认 10000
-  token: 'sess_...', // 可选，作为 Authorization: Bearer 发送；也可传 platform API Token
+  token: '<jwt-token>', // 可选，Bearer token
   fetchImpl: fetch, // 可选，注入 fetch（测试用）
 });
 ```
@@ -47,11 +46,11 @@ api.patch<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T>
 api.del<T>(path: string, schema: z.ZodType<T>): Promise<T>
 ```
 
-每个方法都会用 zod schema 验证响应，校验失败或非 2xx 响应抛出 `ApiError`。
+每个方法都会用 zod schema 验证响应，失败抛出 `ApiError`。
 
 ## 内置方法
 
-以下是按领域分组的常用方法，方法名与签名以 `packages/sdk/src/client.ts` 为准。
+SDK 提供了覆盖常用端点的类型安全方法：
 
 ### 认证
 
@@ -60,14 +59,14 @@ api.login(email: string, password: string): Promise<LoginResponse>          // P
 api.register(email: string, password: string): Promise<LoginResponse>       // POST /register
 api.logout(): Promise<void>                                                 // POST /logout
 api.getCurrentUser(): Promise<CurrentUserResponse>                          // GET /auth/me
-api.getSession(): Promise<SessionInfoResponse>                              // GET /auth/session
+api.getSession(): Promise<SessionInfoResponse>                              // GET /auth/session（永不 401）
 api.getConnectedIdentities(): Promise<ConnectedIdentityListResponse>        // GET /auth/identities
 api.getOAuthProviders(): Promise<OAuthProviderListResponse>
 api.getOAuthAuthorizeUrl(providerId, state, options?): Promise<OAuthAuthorizeResponse>
 api.completeOAuthLogin(providerId, code, state, options?): Promise<LoginResponse>
 ```
 
-### API Token
+### API Token（开放平台）
 
 ```typescript
 api.getApiTokens(): Promise<ApiTokenListResponse>                           // GET /me/api-tokens
@@ -160,9 +159,6 @@ api.getAdminUserServices(id: string): Promise<AdminUserServicesResponse>
 api.giftUserService(id, input): Promise<AdminUserServicesResponse>
 api.updateAdminUserService(userId, serviceId, input): Promise<AdminServiceMutationResponse>
 api.deleteAdminUserService(userId, serviceId): Promise<void>
-api.getAdminUserUpstreamServices(id: string): Promise<AdminUserUpstreamServicesResponse>
-api.bindAdminUserUpstreamService(id, input): Promise<AdminUserUpstreamServicesResponse>
-api.unbindAdminUserUpstreamService(userId, serviceId): Promise<void>
 api.getAdminProducts(): Promise<AdminProductsResponse>
 api.getStoreProductTypes(): Promise<StoreProductTypeListResponse>
 api.getUpstreamSources(): Promise<UpstreamSourceListResponse>
@@ -182,6 +178,8 @@ api.deleteReseller(id: string): Promise<ResellerDeleteResponse>
 api.listWebhookDeliveries(page?, pageSize?, filters?): Promise<WebhookDeliveryListResponse>
 api.listDeveloperCalls(page?, pageSize?, filters?): Promise<AuditLogResponse>
 ```
+
+> 方法名以 `packages/sdk/src/client.ts` 为准；此处为常用集，非穷举。
 
 ## 错误处理
 
@@ -213,19 +211,10 @@ try {
 | `requestId` | string \| undefined | problem `requestId`                                     |
 | `errors`    | FieldError[] \| undefined | problem `errors[]`                                 |
 
-## 韧性传输
+## 在 Web BFF 中使用
 
-`ApiClient` 接受自定义 `fetchImpl`，可以把重试、超时与熔断装在传输层，而不改动任何
-调用点。`apps/web/src/lib/resilience.ts` 的 `createResilientFetch` 是一个现成实现：
-
-- 超时按单次尝试计算，每次重试使用新的 `AbortController`；`timeoutMs` 为 0 时不施加
-  包装层超时。
-- 重试只覆盖幂等方法（`GET` / `HEAD` / `OPTIONS` / `PUT` / `DELETE`）；`POST` 与
-  `PATCH` 不会盲目重发。可重试的情形包括网络失败、超时/中止、`408`、`429` 与 `5xx`，
-  退避为指数加抖动。
-- 熔断器在连续失败达到阈值后打开，冷却期内快速失败并返回 `circuit_open`，随后进入
-  半开状态探测，连续成功达到阈值后闭合。时钟、休眠、随机数与 fetch 均可注入，便于
-  测试。
+`apps/web/src/lib/api.ts` 是 BFF 层，用 `ApiClient` 把浏览器请求转发到 API，并注入
+`@/lib/resilience` 的韧性传输（超时 / 重试 / 熔断，ADR-0015 §4）：
 
 ```typescript
 // apps/web/src/lib/api.ts
@@ -245,10 +234,10 @@ export async function getAuthedApiClient(): Promise<ApiClient> {
 ```
 
 `getAuthedApiClient()` 从 Cookie（经 `getSessionToken()`）取会话 token 并创建带 token 的
-`ApiClient`。`apps/web/src/proxy.ts` 只负责 `/admin` 的边缘鉴权路由，不参与 API 转发。
+`ApiClient`。`apps/web/src/proxy.ts` 仅负责 `/admin` 的边缘鉴权路由，不参与 API 转发。
 
 ## 在插件中使用
 
-插件后端不使用 `ApiClient`，也不持有数据库句柄：插件只能经 Extension 引擎读写自己在
-`defineModel` 中声明的模型，事件经 `ctx.events` 发布。API 客户端用于插件的前端包
-（如果有的话）。
+插件后端**不使用** `ApiClient`，也不直接访问数据库：插件数据自治，**零裸 DB**，
+只能通过 Extension / 能力化数据访问（ADR-0008 / ADR-0009），例如 `ctx.extensions`；
+事件经 `ctx.events` 发布。API 客户端用于插件的前端包（如果有的话）。

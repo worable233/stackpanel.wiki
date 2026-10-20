@@ -2,7 +2,7 @@
 
 ## 打包
 
-在主题目录内执行打包命令：
+主题打包为 ZIP 文件。手动打包：
 
 ```bash
 cd my-theme
@@ -11,10 +11,8 @@ zip -r my-theme-1.0.0.zip \
   theme.css \
   assets/ \
   frontend/ \
-  signature.json
+  signature.json   # 如果有签名
 ```
-
-未用到条目可以从命令中删掉：没有静态资源时去掉 `assets/`，主题未签名时去掉 `signature.json`。
 
 ### ZIP 结构
 
@@ -48,13 +46,15 @@ my-theme-1.0.0.zip
 
 ## 签名
 
-主题签名与插件签名使用相同的 Ed25519 机制，详见[插件打包与签名](Plugin-Packaging#签名)。
+主题签名与插件签名使用相同的 Ed25519 机制。详见 [插件打包与签名](Plugin-Packaging#签名)。
 
-## 安装主题
+## 上传安装
 
-管理后台：访问 `/admin/themes`，点击上传按钮选择 ZIP 文件。
+### 管理后台
 
-API：
+访问 `/admin/themes`，点击上传按钮选择 ZIP 文件。
+
+### API
 
 ```bash
 curl -X POST http://127.0.0.1:3001/admin/themes \
@@ -64,9 +64,11 @@ curl -X POST http://127.0.0.1:3001/admin/themes \
 
 ## 激活主题
 
-管理后台：`/admin/themes` → 点击激活。
+### 管理后台
 
-API：
+`/admin/themes` → 点击激活。
+
+### API
 
 ```bash
 curl -X PATCH http://127.0.0.1:3001/admin/themes/my-theme \

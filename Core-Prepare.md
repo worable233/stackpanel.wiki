@@ -1,18 +1,18 @@
 # 准备工作
 
-本地开发 StackPanel 需要 Node.js、pnpm、PM2，以及一个可达的 PostgreSQL。
+在开始 StackPanel 开发之前，请确保本地环境满足以下要求。
 
 ## 环境要求
 
-| 依赖    | 最低版本 | 说明                                          |
-| ------- | -------- | --------------------------------------------- |
-| Node.js | 22+      | 项目 `engines` 要求 `>=22`；CI 使用 Node 24   |
-| pnpm    | 11.5.1   | 包管理器，由 `packageManager` 字段锁定        |
-| PM2     | 7+       | 进程管理，随根 devDependencies 安装           |
+| 依赖    | 最低版本 | 说明                                    |
+| ------- | -------- | --------------------------------------- |
+| Node.js | 22+      | 推荐 26 LTS；项目 `engines` 要求 `>=22` |
+| pnpm    | 11.5.1   | 包管理器，`packageManager` 字段锁定     |
+| PM2     | 7+       | 进程管理，随 devDependencies 安装       |
 
-> 存储引擎唯一为 PostgreSQL。开发可用 `bash scripts/deploy.sh` 一键拉起内置 PostgreSQL/Redis/MinIO。
+> 存储引擎唯一为 PostgreSQL（ADR-0019）。开发可用 `bash scripts/deploy.sh` 一键拉起内置 PostgreSQL/Redis/MinIO。
 
-> macOS / Linux 优先支持；Windows 建议使用 WSL2。
+> macOS / Linux 开发体验最佳。Windows 建议使用 WSL2。
 
 ## 安装依赖
 
@@ -30,7 +30,7 @@ pnpm --filter @stackpanel/sdk build
 
 ## 数据库初始化
 
-默认使用 PostgreSQL（唯一存储引擎）。首次运行前确保 `DATABASE_URL`
+默认使用 PostgreSQL（唯一存储引擎，ADR-0019）。首次运行前确保 `DATABASE_URL`
 指向一个可达的 PostgreSQL，并应用迁移：
 
 ```bash
@@ -40,7 +40,7 @@ pnpm --filter @stackpanel/api prisma:deploy
 这会把迁移应用到 `DATABASE_URL` 指向的 PostgreSQL 库。Prisma Client 由 `@stackpanel/db` 的 `prepare`/`generate`（`prisma generate`）生成，`migrate deploy` 不会触发。
 
 > 开发回退：无 `REDIS_URL` 用进程内实现，`STORAGE_DRIVER=local` 落本地盘；
-> 生产环境缺少 Redis 或使用本地盘会启动即失败。快速起一套依赖：
+> 生产缺 Redis 或用本地盘会启动即失败（ADR-0017）。快速起一套依赖：
 > `bash scripts/deploy.sh`（内置 PG/Redis/MinIO）。
 
 ## 配置环境变量
@@ -53,13 +53,13 @@ cp apps/web/.env.example apps/web/.env
 
 编辑 `.env` 文件，至少确保以下值正确：
 
-| 变量                            | 说明                                             |
-| ------------------------------- | ------------------------------------------------ |
-| `DATABASE_URL`                  | PostgreSQL DSN（唯一存储引擎）                   |
-| `JWT_SECRET`                    | ≥32 字符的随机字符串                             |
-| `SETTINGS_ENCRYPTION_KEY`       | ≥32 字符，用于加密密钥存储                       |
-| `STACKPANEL_BOOTSTRAP_EMAIL`    | 首启管理员邮箱                                   |
-| `STACKPANEL_BOOTSTRAP_PASSWORD` | 留空则启动时随机生成并打印一次                   |
+| 变量                            | 说明                                                             |
+| ------------------------------- | ---------------------------------------------------------------- |
+| `DATABASE_URL`                  | PostgreSQL DSN（唯一引擎，ADR-0019）                             |
+| `JWT_SECRET`                    | ≥32 字符的随机字符串                                             |
+| `SETTINGS_ENCRYPTION_KEY`       | ≥32 字符，用于加密密钥存储                                       |
+| `STACKPANEL_BOOTSTRAP_EMAIL`    | 首启管理员邮箱                                                   |
+| `STACKPANEL_BOOTSTRAP_PASSWORD` | 留空则启动时随机生成并打印一次                                   |
 
 生成强随机密钥：
 
@@ -76,7 +76,7 @@ pnpm test        # Vitest（需要可达的 PostgreSQL；测试库自动 drop/cr
 pnpm build       # 构建全部产物
 ```
 
-> API 集成测试**必须串行**运行（`apps/api/vitest.config.ts` 已设 `fileParallelism: false`），因为测试间共享数据库状态。
+> API 集成测试**必须串行**运行（`vitest.config.ts` 已设 `fileParallelism: false`），因为测试间共享数据库状态。
 
 ## 首次启动
 

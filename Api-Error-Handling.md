@@ -22,17 +22,18 @@ StackPanel API 统一使用 RFC 7807 / RFC 9457 problem details，`Content-Type`
 
 | 字段        | 说明                                                                 |
 | ----------- | -------------------------------------------------------------------- |
-| `type`      | 由 `code` 派生的 URI：`https://errors.stackpanel.dev/` 加 code 中 `.` 替换为 `/` |
+| `type`      | 稳定的错误类型 URI，由 `code` 派生（`https://errors.stackpanel.dev/...`） |
 | `title`     | 中性英文标题（按状态码）                                             |
 | `status`    | HTTP 状态码，与响应一致                                              |
 | `detail`    | 可读说明；5xx 不泄露内部信息                                         |
 | `instance`  | 产生错误的请求路径                                                   |
-| `code`      | 稳定契约，命名空间化（如 `auth.forbidden`、`sp_v1.nonce_replayed`）  |
+| `code`      | **稳定契约**，命名空间化（如 `auth.forbidden`、`sp_v1.nonce_replayed`） |
 | `requestId` | 关联 ID，同时写入 API 日志                                           |
-| `errors`    | 字段级校验失败，仅校验错误才出现                                     |
+| `errors`    | 字段级校验失败（仅校验错误）                                         |
 
-内核 `onSend` 会把遗留的 `{ "error": "..." }` 响应体提升为 `detail`，但不再输出
-`error` 成员。调用方应读取 `code`（机器判断）与 `detail` / `title`（展示）。
+> 旧版 `{ "error": "..." }` 兼容窗口已关闭：内核 `onSend` 会把遗留的 `error`
+> 提升为 `detail`，但**不再输出 `error` 成员**。调用方应读取 `code`（机器）与
+> `detail`/`title`（展示）。
 
 ## 状态码
 
@@ -40,28 +41,26 @@ StackPanel API 统一使用 RFC 7807 / RFC 9457 problem details，`Content-Type`
 | ------ | ------------ | ---------------------------------------- |
 | 400    | 请求无效     | 路由内手工校验失败、参数格式错误         |
 | 401    | 未认证       | 缺少或无效的会话/Token/签名              |
-| 403    | 禁止访问     | 权限或 scope 不足                        |
+| 403    | 禁止访问     | 权限/scope 不足、渠道 scope 不足         |
 | 404    | 未找到       | 资源不存在、插件未激活、非回环访问 `/metrics` |
 | 405    | 方法不允许   | `/mcp` 的 GET 等不支持的传输方法         |
 | 409    | 冲突         | 资源已存在、依赖冲突、路由冲突           |
 | 410    | 已移除       | 资源已下线                               |
 | 413    | 请求体过大   | 文件上传或签名体超过限制                 |
 | 415    | 媒体类型不支持 | 上传类型不受支持                       |
-| 422    | 实体不可处理 | schema 校验失败、ZIP/签名校验失败        |
+| 422    | 实体不可处理 | Fastify schema 校验失败、ZIP/签名校验失败 |
 | 429    | 请求过多     | 限流 / 配额 / 渠道 RPM                   |
 | 500    | 服务器错误   | 未捕获的异常                             |
-| 501    | 未实现       | 功能未配置，如密钥存储未启用、缺少 pg 工具 |
+| 501    | 未实现       | 功能未配置（如密钥存储未启用、缺少 pg 工具） |
 | 503    | 服务不可用   | 依赖不可达、导入维护模式                 |
-
-未匹配路由由 `setNotFoundHandler` 返回 404 `request.not_found`。
 
 ## 错误处理器
 
-内核 `setErrorHandler`（`apps/api/src/app.ts`）的处理顺序：
+内核 `setErrorHandler`（`apps/api/src/app.ts`）的处理逻辑：
 
 ```
 error →
-  if isPluginError(error):        # 插件或内核显式抛出，品牌检查而非 instanceof
+  if PluginError（插件/kernel 显式抛出）:
     return buildProblem({ status, code, detail, errors }) + status
   else if 是 schema 校验错误 (validation 数组):
     return problem(code="validation.invalid", detail="请求参数无效") + 422
@@ -72,8 +71,8 @@ error →
     return problem(code="internal.unexpected", detail="服务器内部错误") + 500
 ```
 
-PluginError 属于预期结果，以 info 级别记录；其余错误按 error 级别入日志。5xx 的
-详细信息只入日志，不返回给客户端。
+未匹配路由由 `setNotFoundHandler` 返回 404 `request.not_found`（`接口不存在`）。
+5xx 的详细信息只入日志，不返回给客户端。
 
 ## 常见错误场景
 
@@ -93,7 +92,7 @@ PluginError 属于预期结果，以 info 级别记录；其余错误按 error �
 { "code": "auth.forbidden", "status": 403, "detail": "没有权限执行此操作" }
 ```
 
-权限不足时会同时写入审计日志，action 为 `auth.forbidden`。
+权限不足时会同时写入审计日志 `auth.forbidden`。
 
 ### 开放平台 / 渠道错误
 
@@ -159,4 +158,4 @@ try {
 | `requestId` | problem `requestId`（如有）                                  |
 | `errors`    | problem `errors[]`（如有）                                   |
 
-返回类型与完整属性定义见 [SDK 客户端](Api-Sdk)。
+详见 [SDK 客户端](Api-Sdk)。

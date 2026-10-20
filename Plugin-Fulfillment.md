@@ -17,7 +17,7 @@ StackPanel 的商品购买流程默认是「减库存 + 生成订单 + 支付」
 
 ## 数据模型
 
-商店数据由 store 插件自治，不位于内核 Prisma schema。store 用 `defineModel` 声明六个模型（`packages/plugins/store/src/data.ts`），经 `ctx.extensions` / `ctx.tx` 读写：`store/product`、`store/category`、`store/cart-item`、`store/order`、`store/service-instance`、`store/delivery-task`。与履约相关的两个：
+商店数据自治（ADR-0008 / ADR-0009），不再位于内核 Prisma schema。store 用 `defineModel` 声明六个模型（`packages/plugins/store/src/data.ts`），经 `ctx.extensions` / `ctx.tx` 读写：`store/product`、`store/category`、`store/cart-item`、`store/order`、`store/service-instance`、`store/delivery-task`。与履约相关的两个：
 
 ```typescript
 // store/service-instance
@@ -79,7 +79,7 @@ interface FulfillmentProvider {
 order.paid 事件
   → store 的 enqueueOrderFulfillment 为每一行创建 DeliveryTask（state=PENDING）
   → 内核任务 fulfillment-poll 消费到期任务（DB 乐观锁 claim 防并发）
-  → 按 product.providerId 找到 FulfillmentProvider（无则回退到类型插件的本地履约）
+  → 按 product.providerId 找到 FulfillmentProvider（仅实际拥有本地基础设施的类型才可声明本地履约）
   → provider.provision(...) → 创建 ServiceInstance + 写入凭证引用
   → 任务置终态；失败则按 nextAttemptAtMs 退避重试，耗尽 attempts 后置 FAILED
 ```
@@ -105,7 +105,7 @@ frontend 包以 `accountRoutes` 声明。
 1. `manifest` 中 `requires: ['store']`，`onActivate` 注册 `fulfillment.provider` 扩展。
 2. 实现 `provision`：调用外部（或本地）逻辑开通服务，把凭证写入 `ctx.secrets` 并返回 `credentialsRef`。
 3. 实现 `getDetail` / `getMetrics` / `executeAction`：读取外部数据并规范化返回。
-4. 商品创建时设置 `fulfillmentType` 与 `providerId`（可让管理员在 store 后台或同步插件里配置）。
+4. 商品创建时设置 `fulfillmentType` 与 `providerId`（可让管理员在 store 后台或同步插件里配置）。云服务器必须绑定已启用、且声明支持 `cloud_server` 的提供方；不得用本地状态模拟开通。
 
 示例：`packages/plugins/zjmf-upstream` 是首个完整实现（云服务器），
 包含 `provision`（开通）、`getDetail`（ROOT/IP/状态）、`getMetrics`（CPU/内存）、

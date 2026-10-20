@@ -1,22 +1,20 @@
 # 打包与签名
 
-插件开发完成后打包为 ZIP 上传安装。生产环境使用 Ed25519 签名校验包来源与完整性。
+插件开发完成后，需要打包为 ZIP 上传安装。生产环境建议使用 Ed25519 签名。
 
 ## 打包
 
 ### 使用 pack 脚本
 
-在仓库根目录执行：
-
 ```bash
 pnpm plugin:pack <plugin-name>
 ```
 
-该命令执行 `apps/api/scripts/pack-plugin.ts`：
+这会执行 `apps/api/scripts/pack-plugin.ts`：
 
-1. 运行插件 `build`。内置插件走 `scripts/build-plugin.mjs`（esbuild 打包 + `tsc` 输出声明）。
-2. 自动生成 `manifest.json`：读取 `package.json`，注入 `schemaVersion` 与 `apiVersion`，并从编译产物的 `manifest` 读取 `requires`/`provides`/`consumes`/`permissions`/`roleTemplates`。
-3. 产出 `packages/plugins/<name>/dist-pack/<name>-<version>.zip`，内含 `dist/`、可选的 `assets/` 与可选的 `frontend/`。
+1. 运行插件 `build`（内置插件走 `scripts/build-plugin.mjs`，esbuild 打包 + `tsc` 出声明）
+2. 自动生成 `manifest.json`（读取 `package.json`，注入 `schemaVersion` 与 `apiVersion`，并从编译产物的 `manifest` 读取 `requires`/`provides`/`consumes`/`permissions`/`roleTemplates`）
+3. 产出 `packages/plugins/<name>/dist-pack/<name>-<version>.zip`（含 `dist/`、可选 `assets/`、可选 `frontend/`）
 
 ### 手动打包
 
@@ -89,7 +87,7 @@ openssl pkey -in private.pem -pubout -out public.pem
 pnpm package:sign my-plugin-1.0.0.zip private.pem
 ```
 
-该命令计算 ZIP 内所有文件（除 `signature.json`）的 SHA-256 哈希，生成 `signature.json` 并写入 ZIP：
+这会计算 ZIP 内所有文件（除 `signature.json`）的 SHA-256 哈希，生成 `signature.json` 并写入 ZIP：
 
 ```json
 {
@@ -106,8 +104,8 @@ pnpm package:sign my-plugin-1.0.0.zip private.pem
 
 公钥可通过两种方式配置：
 
-1. 环境变量（优先级高，不可变）：`STACKPANEL_SIGNING_PUBLIC_KEY`
-2. 管理后台：`PATCH /admin/signing`（存储在 settings 表）
+1. **环境变量**（优先级高，不可变）：`STACKPANEL_SIGNING_PUBLIC_KEY`
+2. **管理后台**：`PATCH /admin/signing`（存储在 settings 表）
 
 ```
 PATCH /admin/signing

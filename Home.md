@@ -1,92 +1,41 @@
 # StackPanel 开发者指南
 
-StackPanel 是 API-first、微内核插件化的数字商品与主机业务管理系统。下面的目录按内核开发、插件开发、主题开发、前端包开发与 REST API 对接分组。
+> 本指南说明 StackPanel 内核对外承诺的扩展契约、开放平台与官方工具。业务插件自身的商品模型、配置、部署和使用说明由该插件仓库的 Wiki 维护；本指南不重复它们。
 
-## 技术栈
+StackPanel 是 API-first、微内核插件化的自托管业务平台。内核通过统一的 Capability
+模型把同一项业务能力投影为 Web、Open Platform API、MCP 工具和内核 Agent 可调用的 Surface。
+权限、审批、幂等和审计属于这个模型的一部分，不由调用方自行补齐。
 
-| 层       | 选型                                                                    |
-| -------- | ----------------------------------------------------------------------- |
-| 运行时   | Node.js 22+（`engines` 要求 `>=22`，CI 使用 Node 24）                    |
-| 前端     | React 19 / Next.js 16（App Router、Turbopack）/ Tailwind CSS 4 / Base UI |
-| 后端     | Fastify 5 / Prisma 7 / PostgreSQL（唯一存储引擎）/ TypeScript 6 strict   |
-| 包管理   | pnpm 11.5.1 monorepo（无 Turborepo）                                     |
-| 进程管理 | PM2 7                                                                    |
+## 文档与版本
 
-## 文档导航
+本目录是 GitHub Wiki 的唯一源。当前内核契约版本为 `0.4.0`，宿主前端 ABI 为
+`1.0.0`；兼容规则见[版本与兼容性](Core-Versioning)。版本、接口和 schema 的最终事实
+来源是 `@stackpanel/spec`、运行时 capability registry 和契约快照，而不是本页中的示例。
 
-### 核心开发
+修改本目录后执行：
 
-内核的环境准备、运行、构建、架构与项目结构。
+```bash
+node tools/publish-wiki.mjs --wiki /tmp/stackpanel-wiki
+node tools/publish-wiki.mjs --wiki /tmp/stackpanel-wiki --check
+```
 
-| 文档                            | 说明                                 |
-| ------------------------------- | ------------------------------------ |
-| [准备工作](Core-Prepare)        | 环境要求、依赖安装、数据库初始化     |
-| [运行项目](Core-Run)            | PM2 部署、开发模式热重载             |
-| [构建项目](Core-Build)          | 构建命令、产物说明                   |
-| [架构概览](Core-Framework)      | 微内核架构、六大职责、请求流转       |
-| [项目结构](Core-Structure)      | monorepo 目录结构与模块划分          |
-| [站内通知](Core-Notifications)  | 平台通知能力、API、插件写入与收件箱  |
+发布器会生成全部 Wiki 页面和 `_Sidebar.md`。不要直接修改 Wiki。
+完整发布要求见[开发文档治理](Core-Documentation-Governance)。
 
-### 插件开发
+## 从这里开始
 
-插件的清单、生命周期、路由、扩展点、事件、权限与打包。
+| 目标 | 入口 |
+| --- | --- |
+| 参与内核开发 | [准备工作](Core-Prepare)、[架构概览](Core-Framework)、[版本与兼容性](Core-Versioning) |
+| 编写内核扩展协议兼容的插件 | [插件介绍](Plugin-Introduction)、[Capability](Plugin-Capabilities)、[Agent Surface](Plugin-Agent-Surface) |
+| 编写主题或前端包 | [主题介绍](Theme-Introduction)、[前端包快速上手](Frontend-Getting-Started) |
+| 让外部程序调用平台 | [Open Platform API v1](Api-Open-Platform-V1)、[MCP](Mcp-Introduction) |
+| 对接渠道/合作方业务 | [StackPanel Partner API v1](Partner-Sp-V1) |
+| 理解和扩展 AI 自动化 | [内核 Agent](Agent-Introduction)、[Agent Surface](Agent-Surface) |
 
-| 文档                                   | 说明                                            |
-| -------------------------------------- | ----------------------------------------------- |
-| [介绍](Plugin-Introduction)            | 插件系统概念与能力总览                          |
-| [准备工作](Plugin-Prepare)             | 开发环境与脚手架                                |
-| [插件项目结构](Plugin-Structure)       | 目录布局说明                                    |
-| [插件清单](Plugin-Manifest)            | `manifest.json` 字段详解                        |
-| [生命周期](Plugin-Lifecycle)           | register → activate → deactivate → unregister   |
-| [路由定义](Plugin-Routes)              | 声明 HTTP 路由、请求/响应类型                   |
-| [扩展点](Plugin-Extension-Points)      | 内核扩展点与注册机制                            |
-| [事件总线](Plugin-Events)              | 发布/订阅事件                                   |
-| [密钥存储](Plugin-Secrets)             | 插件命名空间加密密钥                            |
-| [插件依赖](Plugin-Dependencies)        | requires/provides/consumes                      |
-| [权限与 RBAC](Plugin-Security)         | 权限声明与角色模板                              |
-| [履约/交付物](Plugin-Fulfillment)      | 付款后把商品变成交付物：SPI、异步队列、服务详情 |
-| [商品类型与上游](Plugin-Product-Type)  | store 纯底层：类型插件 + 上游商品关联           |
-| [打包与签名](Plugin-Packaging)         | ZIP 打包、Ed25519 签名、上传安装                |
+## 开发边界
 
-### 主题开发
-
-主题清单、CSS Token、设置与打包。
-
-| 文档                              | 说明                       |
-| --------------------------------- | -------------------------- |
-| [介绍](Theme-Introduction)        | 主题系统概念               |
-| [主题结构](Theme-Structure)       | 目录布局                   |
-| [主题清单](Theme-Manifest)        | `theme.json` 字段详解      |
-| [CSS Token 规范](Theme-Css)       | `theme.css` 约束与可用变量 |
-| [主题设置](Theme-Settings)        | 设置表单与设置存储         |
-| [主题前端包](Theme-Frontend)      | 主题携带前端模板           |
-| [打包与上传](Theme-Packaging)     | ZIP 打包、签名、安装       |
-
-### 前端包开发
-
-主题与插件共用的前端包系统：清单、页面、Layout、Finder、后台扩展。
-
-| 文档                                          | 说明                               |
-| --------------------------------------------- | ---------------------------------- |
-| [快速上手](Frontend-Getting-Started)          | 从零做一个最小插件前端             |
-| [前端包介绍](Frontend-Introduction)           | 前端包概念、两个入口与三条硬约束   |
-| [前端清单](Frontend-Manifest)                 | `frontend/manifest.json` 字段详解  |
-| [页面路由](Frontend-Pages)                    | pages 声明、动态参数、通配         |
-| [命名 Layout](Frontend-Layouts)               | layout 声明与包装                  |
-| [Finder 数据源](Frontend-Finders)             | Finder 声明、输入解析与数据调用    |
-| [管理后台扩展](Frontend-Admin-Extensions)     | adminRoutes / adminPages / actions |
-| [设置 Schema](Frontend-Settings-Schema)       | settingsSchema 表单生成            |
-| [UI 与样式约定](Frontend-Ui-Conventions)      | 可用组件、Tailwind 与样式规则      |
-| [常见问题与排查](Frontend-Troubleshooting)      | 症状 → 原因 → 修法                 |
-
-### RESTful API
-
-REST API 的认证、端点参考、SDK 客户端与错误模型。
-
-| 文档                                | 说明                             |
-| ----------------------------------- | -------------------------------- |
-| [介绍](Api-Introduction)            | API 概览与在线文档               |
-| [认证方式](Api-Authentication)      | 会话、API Token、OAuth               |
-| [API 路由参考](Api-Reference)       | 全部端点的分类列表               |
-| [SDK 客户端](Api-Sdk)               | `@stackpanel/sdk` 类型安全客户端 |
-| [错误处理](Api-Error-Handling)      | 错误响应格式与状态码             |
+- 内核只定义插件生命周期、权限、存储、扩展点、能力投影和打包信任边界。
+- 插件仓库拥有其业务域文档；内核 Wiki 可以链接到插件 Wiki，但不维护其业务 API 细节。
+- 公开 API、MCP 与 Agent 不得绕过插件自身的 route guard、权限、配额、幂等或审计。
+- 新增可自动化的公开操作，必须先定义其 Agent Surface，再实现路由和调用界面。

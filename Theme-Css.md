@@ -1,14 +1,18 @@
 # CSS Token 规范
 
-`theme.css` 通过 CSS 自定义属性（变量）定义主题的视觉风格。它是受限的 Token 声明文件，不是通用 CSS：上传时内核会解析该文件并按白名单校验，不符合规则的包会被拒绝。
+`theme.css` 是主题的核心文件，通过 CSS 自定义属性（变量）定义视觉风格。
 
-## 允许的内容
+## 约束
+
+StackPanel 主题的 CSS **不是通用 CSS**，而是受限的 Token 声明。以下规则在上传时强制校验：
+
+### 允许的内容
 
 - `:root { }` 块 — 亮色模式变量
 - `.dark { }` 块 — 暗色模式变量
-- 块内只有 `--*` 自定义属性声明
+- 块内只能声明 `--*` 自定义属性
 
-## 禁止的内容
+### 禁止的内容
 
 | 禁止项                             | 原因                   |
 | ---------------------------------- | ---------------------- |
@@ -17,7 +21,7 @@
 | 选择器（除 `:root` 和 `.dark`）    | 主题是配置不是代码     |
 | `expression()`                     | 防止表达式注入         |
 | `</`                               | 防止 HTML 注入         |
-| 注释 `/* */`                       | 解析时忽略，不影响校验 |
+| 注释 `/* */`                       | 会被剥离，但不影响校验 |
 
 ## 示例
 
@@ -46,27 +50,27 @@
 }
 ```
 
-变量名遵循 shadcn/ui 约定（`--background`、`--foreground`、`--primary`、`--muted-foreground`、`--destructive` 等），完整集合见内置 `default` 主题的 `theme.css`。
+> 变量名遵循 shadcn/ui 约定（`--background`、`--foreground`、`--primary`、`--muted-foreground`、`--destructive` 等），完整集合见内置 `default` 主题的 `theme.css`。
 
 ## 校验逻辑
 
-`validateThemeCss` 用 `css-tree` 解析文件并逐节点检查：
+`validateThemeCss` 的处理流程：
 
-1. 解析 `theme.css`。出现解析错误（未闭合的块、游离 token 等）直接判定为非法。
-2. 顶层只允许规则节点，`@` 规则和其它选择器都会导致失败。
-3. 每条顶层规则的选择器必须严格等于 `:root` 或 `.dark`。
-4. 规则块内只允许声明节点：属性名必须以 `--` 开头，且值不能为空。
-5. 值中不能出现 `url(`、`@`、`expression(`、`</`（不区分大小写），也不能包含反斜杠 `\`，以防 `\75rl(` 这类转义绕过。
+1. 剥离注释 `/* ... */`
+2. 将 `:root { ... }` 和 `.dark { ... }` 块替换为空（如果块内内容合法）
+3. 将剩余内容压缩去空格
+4. 如果结果为空字符串 → 合法
+5. 如果包含 `INVALID` 或非空 → 非法
 
-空文件合法。
+块内校验：每个声明必须匹配 `^--[a-zA-Z0-9_-]+\s*:`，且不能包含 `url(`、`@`、`expression(`、`</` 或反斜杠 `\`（防止 `\75rl(` 之类的转义绕过）。
 
 ## 大小限制
 
 `theme.css` 最大 64 KB。
 
-## 引用方式
+## 如何引用
 
-前端通过 `GET /themes/:id/theme.css` 获取主题 CSS，并以 `<link rel="stylesheet">` 注入页面。Token 在前端映射为 Tailwind 语义类，组件用 `bg-primary`、`text-muted-foreground` 等类名消费；需要直接取值时使用 `var(--primary)` 这类变量名，而不是 `var(--color-primary)`。
+前端通过 `GET /themes/:id/theme.css` 获取主题 CSS，由 `ThemeStylesheet` 以 `<link rel="stylesheet">` 注入页面。Token 变量在 `apps/web/src/app/globals.css` 的 `@theme inline` 中映射为 Tailwind 语义类，组件用 `bg-primary`、`text-muted-foreground` 等类名消费；需要直接取值时用 `var(--primary)` 这类变量名，而非 `var(--color-primary)`。
 
 ## 暗色模式
 

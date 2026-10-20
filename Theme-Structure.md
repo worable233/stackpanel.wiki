@@ -1,8 +1,6 @@
 # 主题结构
 
-StackPanel 主题是一个目录，上传时整体打包为 ZIP。`theme.json` 与 `theme.css` 是必须项，`assets/` 与 `frontend/` 可选。
-
-## 目录布局
+一个 StackPanel 主题的目录结构如下：
 
 ```
 my-theme/
@@ -17,27 +15,27 @@ my-theme/
         └── index.js       # 编译后的模板
 ```
 
-## 文件职责
+## 文件说明
 
 ### theme.json
 
-主题元数据清单，声明 ID、名称、版本等。字段定义见[主题清单](Theme-Manifest)。
+主题元数据清单，声明 ID、名称、版本等。详见 [主题清单](Theme-Manifest)。
 
 ### theme.css
 
-CSS 自定义属性（变量）声明文件。只能包含 `:root` 和 `.dark` 块，且块内只能声明 `--*` 自定义属性。约束见 [CSS Token 规范](Theme-Css)。
+CSS 自定义属性（变量）声明文件。只能包含 `:root` 和 `.dark` 块，且块内只能声明 `--*` 自定义属性。详见 [CSS Token 规范](Theme-Css)。
 
 ### assets/
 
-静态资源目录。图片、字体等文件放在此处，由内核通过 `GET /themes/:id/assets/*` 提供；清单的 `assets.logo`、`assets.favicon` 声明包内相对路径。单文件最大 1 MB。
+静态资源目录。图片、字体等文件放在此处，由内核通过 `GET /themes/:id/assets/*` 提供（清单 `assets.logo` / `assets.favicon` 声明相对路径）。单文件最大 1 MB。
 
 ### frontend/
 
-可选的前端包目录。主题需要提供自定义页面模板、Layout 或 Finder 时在此声明。写法见[主题前端包](Theme-Frontend)和[前端包介绍](Frontend-Introduction)。
+可选的前端包目录。如果主题需要提供自定义页面模板、Layout 或 Finder，在此声明。详见 [主题前端包](Theme-Frontend) 和 [前端包开发](Frontend-Introduction)。
 
 ## ZIP 包结构
 
-上传的 ZIP 内部结构如下，`theme.json` 与 `theme.css` 必须位于 ZIP 根目录：
+最终上传的 ZIP 内部结构：
 
 ```
 my-theme-1.0.0.zip
@@ -52,11 +50,11 @@ my-theme-1.0.0.zip
 └── signature.json         # 可选
 ```
 
-主题 ZIP 不允许包含 `.js`、`.ts`、`.mjs`、`.cjs`、`.jsx`、`.tsx` 可执行文件，`frontend/dist/*.js` 除外。
+> 主题 ZIP **不允许包含 `.js/.ts/.mjs/.cjs/.jsx/.tsx` 可执行文件**（`frontend/dist/*.js` 除外）。
 
 ## 数据目录
 
-安装后，主题文件存储在 `data/themes/<id>/`，数据库 `themes` 表记录安装状态和激活状态。
+安装后，主题文件存储在 `data/themes/<id>/`。数据库 `themes` 表记录安装状态和激活状态。
 
 ```
 data/themes/

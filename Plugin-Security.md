@@ -1,66 +1,35 @@
-# 执行模式、权限与 RBAC
+# 信任模型、权限与 RBAC
 
-插件有 `isolated` 与 `trusted` 两种执行模式，由 manifest 的 `execution` 字段选择。`permissions`、`roleTemplates` 与路由 `permission` 构成另一层独立的访问控制，作用于 HTTP 路由准入与前端可见性，与执行模式不是一回事。
+StackPanel 使用基于角色的访问控制（RBAC）。插件可以声明权限并定义角色权限模板。
 
-## 执行模式
+## 信任模型（务必先读）
 
-| `execution` | 运行方式 | 适用场景 |
-| ----------- | -------- | -------- |
-| `isolated` | 入口在独立 Node 子进程中运行 | 生产环境第三方插件（默认） |
-| `trusted`   | 与 API 进程同进程运行 | 内置插件，以及非生产的开发环境 |
+**插件是受信代码，不是沙盒对象。** 理解这一点是用好、也是安全运营本平台的前提。
 
-`PluginManifest.execution?: 'trusted' | 'isolated'`（`packages/sdk/src/plugin.ts`）。取值规则：
+- **执行模式取决于 `execution` 与运行环境。** manifest 的 `execution` 取 `'trusted' | 'isolated'`。
+  **生产环境（`NODE_ENV=production`）下，非 builtin 插件一律以 `isolated` 执行**：内核 `fork()`
+  一个独立子进程，插件代码跑在子进程里，与内核**不同进程、不同事件循环**，能力调用经受限 RPC 往返
+  （`RPC_MAX_IN_FLIGHT=64`、`RPC_MAX_BYTES=1MiB`、`RPC_TIMEOUT_MS=10s`、`RPC_MAX_RAW_STREAMS=256`，
+  超限**报错拒绝而非排队**）。开发环境未声明 `execution` 时回退 `trusted`（同进程 `import()`）。
+  生产环境拒绝第三方插件声明 `trusted`。
+- **隔离是「故障与资源边界」，不是「安全沙盒」。** isolated 子进程与内核同一 OS 身份、同一文件系统、
+  同一环境变量，仍可触达该身份能触达的一切；它提供的是内存护栏（`STACKPANEL_PLUGIN_MAX_RSS_MB`
+  默认 512，超限 exit 137；`--max-old-space-size` 默认 256）与崩溃隔离（子进程被拆除不会带走内核），
+  以及 RPC 限额带来的资源上界。**它不构成对抗恶意代码的安全边界。**
+- **无 OS 级权限边界。** 无论哪种执行模式，插件都以内核进程相同的操作系统身份运行，可触达该身份
+  能触达的一切：文件系统、环境变量、网络、内核已连接的 PostgreSQL / Redis / 对象存储，以及内核注入的服务对象。
+- **`permissions` 不是安全边界。** manifest 的 `permissions`、`roleTemplates` 与路由 `permission` 字段，是**HTTP 路由准入**与**前端可见性**控制——它们约束「哪个已认证用户能调用哪条路由」，**不约束插件代码本身**。一旦插件被激活，它的代码即拥有内核授予该进程的全部能力。
+- **注入即授信。** `PluginContext` 暴露的能力（`payments`、`wallet`、`fx`、`auth`、`notifications`、`jobs`、`state`、`secrets` 等）是内核主动授信；插件可直接调用，无需额外授权。因此插件的可信任程度等同于内核本体。
+- **数据边界清晰，但非隔离。** `PluginContext` 不提供数据库句柄（ADR-0008 §1：`ctx.db` 已物理删除）。插件只能经 Extension 引擎（`ctx.extensions` / `ctx.tx`）读写**自己声明的模型**，拿不到 PrismaClient、也访问不到内核表。这是**数据访问边界**，用于防止插件代码无意破坏内核 schema；它不是安全沙盒——插件代码仍可通过其他途径间接影响进程。
+- **签名是来源校验，不是隔离。** 插件包签名验证的是**来源与完整性**（provenance），用于确认包来自可信发布者且未被篡改。生产环境应开启包签名强校验并配置 `STACKPANEL_SIGNING_PUBLIC_KEY`。签名**不提供运行时隔离**。
 
-- 生产环境（`NODE_ENV=production`）：未声明 `execution` 的第三方插件按 `isolated` 加载。
-- 非生产环境：未声明 `execution` 的插件按 `trusted` 加载，兼容早期本地插件。
-- 内置插件在任何环境都走 `trusted`，不会进入子进程。
-- 生产环境中，非内置插件声明 `execution: "trusted"` 会在清单校验阶段被拒绝，返回 403 `生产环境第三方插件必须使用 isolated 执行模式`。
+### 运营含义
 
-### isolated 执行
+安装并激活一个插件，等价于在该服务器上以服务进程身份运行这段代码。因此：
 
-API 进程只保留插件清单、路由代理与 RPC 桥，插件入口在独立 Node 子进程中执行，运行环境经过裁剪。宿主与 worker 之间通过带版本的 IPC RPC 协议通信，`ctx.*` 的能力全部经该协议暴露：
-
-- 协议版本 `RPC_PROTOCOL = 1`，每条消息携带 `protocol` 与 `pluginId`，二者不匹配即丢弃。
-- 单条消息上限 `RPC_MAX_BYTES = 1 MiB`（双向，超出即拒绝）。
-- 并发上限 `RPC_MAX_IN_FLIGHT = 64`（双向，超出即拒绝）。
-- 请求超时 `RPC_TIMEOUT_MS = 10s`，超时返回 `code: 'rpc.timeout'`、HTTP 504，并向对端发送 `cancel` 消息。
-- 消息不可序列化时直接抛错，不做降级。
-
-生命周期钩子、媒体引用、声明式与动态事件、任务、状态（含 `withLock`）、认证、通知、支付、钱包、汇率、插件密钥、事务、自定义模型 CRUD 与结构化日志都可通过 RPC 调用。三个同步方法 `auth.sessionCookieConfig()`、`secrets.isAvailable()`、`payments.listPaymentMethods()` 在生命周期激活时接收快照，以保留同步返回语义。
-
-worker 崩溃时的处理：
-
-1. 插件状态置为 `failed`，清理该插件的路由、模型与任务，拒绝在途请求。
-2. `workerFailures` 计数加一；达到 3 次后打开熔断（circuit open）。
-3. 熔断后再次激活会抛错 `插件 <id> worker 已熔断，请重新注册插件或部署修复版本后再试`；必须重新注册修复后的包才能恢复。
-
-### isolated 模式下不可用的能力
-
-跨进程的异步 IPC 无法保留下述同步语义，调用会得到明确错误：
-
-- `ctx.events.intercept()` 抛出 `ctx.events.intercept 暂不支持跨进程同步协议`（要求同步 `next()`）。
-- `ctx.events.waterfall()` 抛出 `ctx.events.waterfall 暂不支持跨进程同步协议`（要求同步返回值）。
-
-另外两类定义会在 worker 启动阶段被拒绝，而不是延迟到运行时报错：
-
-- 原始流式路由处理器。
-- 无法表示为 JSON Schema 的自定义模型，错误形如 `插件 <id> 的模型 <kind> schema 无法跨进程序列化：...`。
-
-### trusted 执行
-
-`trusted` 插件在激活时由内核 `import()` 进 API 进程，与内核共享同一进程、同一事件循环、同一 `process`，不存在 VM、Worker、子进程或容器级隔离。插件以内核进程相同的操作系统身份运行，可触达该进程能触达的一切：文件系统、环境变量、网络、内核已连接的 PostgreSQL / Redis / 对象存储，以及内核注入的服务对象。因此只应把 `trusted` 用于内置插件或本地开发。
-
-### 权限与执行模式的区别
-
-`permissions`、`roleTemplates` 与路由 `permission` 是**路由准入与前端可见性**控制，约束「哪个已认证用户能调用哪条路由、看到哪些入口」，不约束插件代码本身，也不是 OS 沙盒。`isolated` 同样不是完整容器：它与宿主共享操作系统身份，其边界是进程隔离加 RPC 协议约束，而非内核级沙盒。
-
-### 数据访问边界
-
-`PluginContext` 不提供数据库句柄，插件拿不到 PrismaClient，也访问不到内核表。插件只能经 Extension 引擎（`ctx.extensions` / `ctx.tx`）读写**自己声明的模型**。这是数据访问边界，用于防止插件代码无意破坏内核 schema；在 `trusted` 模式下它不是安全沙盒，同进程代码仍可通过其他途径间接影响进程。
-
-### 签名与运行时隔离的区别
-
-插件包签名验证的是**来源与完整性**（provenance），用于确认包来自可信发布者且未被篡改。生产环境应开启包签名强校验并配置 `STACKPANEL_SIGNING_PUBLIC_KEY`。签名不提供运行时隔离。
+- 只安装**可信来源**的插件；第三方插件应按「引入了一段任意服务器端代码」来评估风险。
+- isolated 子进程降低了**故障半径与资源失控风险**（崩溃不带走内核、RSS 有硬顶），但**不降低**插件代码本身的信任要求——不可信/多租户插件仍不在当前能力范围。若未来需要对抗性隔离，须引入 Node Permission Model、容器或 VM 等 OS 级边界，这是一次架构变更，不是配置项。
+- 删除插件只是停止加载其代码；已写入的数据与已声明的权限由运维自行清理。
 
 ## 内置角色
 
@@ -201,5 +170,5 @@ GET /admin/rbac/templates
 | `resolvesToUnsafeAddress(host)` | 异步解析 DNS，检查是否落到内网（防 DNS rebinding）                           |
 
 用法：在配置写入的 zod schema 上 `refine(isPublicHttpUrl(...))` 拦截，并在真正
-`fetch` 之前再校验一次，以防御历史存量数据。生产环境必须开启（开发联调可用
+`fetch` 之前再校验一次，以防御历史存量数据。生产环境务必开启（开发联调可用
 `NODE_ENV` 等开关放行本机上游，但绝不可带入生产）。
